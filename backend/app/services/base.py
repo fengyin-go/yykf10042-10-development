@@ -15,6 +15,8 @@ class BaseModuleService:
     ACTION_RULES: dict[str, str] = {}
     NEGATIVE_ACTIONS: list[str] = []
     ACTION_HOLD = None
+    # 置 True 表示记录只能由领域专用流程生成，拒绝通用手工登记。
+    FLOW_ONLY = False
 
     def list_entries(
         self,
@@ -45,6 +47,9 @@ class BaseModuleService:
         return store.find(self.MODULE, entry_id)
 
     def create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
+        if self.FLOW_ONLY:
+            # 流程台账不开放通用登记，返回带标记的缺失字段以便路由层给出准确提示。
+            return None, [f"__flow_only__:{self.ENTITY}只能由替班办理流程自动生成，不支持手工登记"]
         with store.edit(self.MODULE):
             return self._create_entry(values)
 

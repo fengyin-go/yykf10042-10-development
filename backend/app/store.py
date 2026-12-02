@@ -32,16 +32,29 @@ class Store:
 
     @contextmanager
     def edit(self, module):
+        """单模块写事务；替班等跨模块流程请使用 edit_many。"""
+        with self.edit_many([module]) as snapshots:
+            yield snapshots[module]
+
+    @contextmanager
+    def edit_many(self, modules):
+        """跨模块写事务：一条连接内对涉及模块加写锁并持有快照到校验结束。
+
+        事务期间 ``store.rows`` 对这些模块一律返回可写快照，保证「先核验、
+        再落库」读到的是同一份数据；提交时整体写回，任一模块校验失败则整体回滚。
+        """
+        targets = list(dict.fromkeys(modules))
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            records = self.read(db, module)
-            token = self.active.set((db, module, records))
+            snapshots = {module: self.read(db, module) for module in targets}
+            token = self.active.set((db, tuple(targets), snapshots))
             try:
-                yield
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                yield snapshots
+                for module in targets:
+                    db.execute(
+                        "UPDATE modules SET records=? WHERE name=?",
+                        (json.dumps(snapshots[module], ensure_ascii=False), module),
+                    )
             finally:
                 self.active.reset(token)
 
@@ -58,8 +71,10 @@ class Store:
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            db, modules, snapshots = active
+            if module in modules:
+                return snapshots[module]
+            return self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 

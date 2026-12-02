@@ -9,7 +9,7 @@ class RouteService(BaseModuleService):
     ENTITY = "巡检路线"
     OPERATION_TERM = "确认路线"
     ACTION_HOLD = None
-    LIST_FIELDS = ["路线名称", "包含航段", "巡检周期", "优先级", "登记编号", "负责人", "附注"]
+    LIST_FIELDS = ["路线名称", "包含航段", "巡检周期", "优先级", "路线等级", "登记编号", "负责人", "附注"]
     REQUIRED_FIELDS = ["路线名称", "包含航段", "巡检周期"]
     STATUS_ORDER = ["草稿", "待确认", "已确认", "已撤回"]
     ACTION_RULES = {"确认路线": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"}
